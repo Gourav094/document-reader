@@ -2,26 +2,10 @@ from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import OllamaEmbeddings
 from langchain_chroma import Chroma
-import os
 import ollama
 
 embedding_model = OllamaEmbeddings(model="nomic-embed-text")
-
-def load_documents(directory):
-    documents = []
-    for filename in os.listdir(directory):
-        path  = os.path.join(directory, filename)
-
-        if(filename.endswith(".pdf")):
-            loader = PyPDFLoader(path)
-            documents.extend(loader.load())
-        
-        elif(filename.endswith(".txt")):
-            loader = TextLoader(path)
-            documents.extend(loader.load())
-    
-    return documents
-
+db = Chroma(persist_directory="./vector_db", embedding_function=embedding_model)
 
 def chunk_documents(documents):
     splitter = RecursiveCharacterTextSplitter(
@@ -32,16 +16,18 @@ def chunk_documents(documents):
     return chunks
 
 def store_chunks(chunks):
-    return Chroma.from_documents(
-        documents=chunks,
-        embedding=embedding_model,
-        persist_directory="./vector_db"
-    )
+    db.add_documents(chunks)
+    
+def debug_chunks_per_file():
+    res = db.get(include=["metadatas"])
+    from collections import Counter
+    sources = [m["source"] for m in res["metadatas"]]
+    print(Counter(sources))
 
 def retriever(query):
-    db = Chroma(persist_directory="./vector_db", embedding_function=embedding_model)
-    result = db.similarity_search_with_score(query, k=3)
-    docs = [doc for doc,score in result]
+    result = db.similarity_search(query, k=5)
+    docs = [doc for doc in result]
+    print(f"Number of context documents retrieved: {len(docs)}")
     return docs
 
 def build_prompt(context_doc, query):
@@ -50,8 +36,10 @@ def build_prompt(context_doc, query):
     prompt = f"""
     you are a helpful assistant
     Rule:
-    - If ans does not present in the document, give i don't know
     - Answer only from the context
+    - If context is not sufficient, say "I don't know"
+    - Don't give long output, stay to the point
+    - Keep the answer concise and precise
 
     Context: {context}
     Question: {query}
@@ -63,27 +51,34 @@ def llm(prompt):
         model="phi3:mini",
         messages=[{"role":"user","content":prompt}]
     )
-    print("=======================")
-    print(res)
-    print("=======================")
+    print(f"Reponse from LLM: ",res)
     return res["message"]["content"]
 
 
-documents = load_documents("/Users/I528930/Downloads/docs")
-print(f"Number of documents: {len(documents)}")
+def file_exist(file_hash:str) -> bool:
+    res = db.get(
+        where={"file_hash": file_hash},
+        limit=1
+    )
+    return len(res["documents"]) > 0
 
-chunks = chunk_documents(documents)
-print(f"Length of chunks extracted: {len(chunks)}")
 
-store_chunks(chunks)
-print("Embedding completed and chunks are stored in the vector db")
 
-query ="What are the guidelines of dissertation"
+# documents = load_documents("/Users/I528930/Downloads/docs")
+# print(f"Number of documents: {len(documents)}")
 
-context_doc = retriever(query)
+# chunks = chunk_documents(documents)
+# print(f"Length of chunks extracted: {len(chunks)}")
 
-prompt = build_prompt(context_doc, query)
-print("Context and prompt building completed!")
+# store_chunks(chunks)
+# print("Embedding completed and chunks are stored in the vector db")
 
-response = llm(prompt)
-print(response)
+# query ="What are the guidelines of dissertation"
+
+# context_doc = retriever(query)
+
+# prompt = build_prompt(context_doc, query)
+# print("Context and prompt building completed!")
+
+# response = llm(prompt)
+# print(response)
