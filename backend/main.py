@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, File, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import uvicorn
 from langchain_pipeline import chunk_documents, store_chunks, retriever, build_prompt, llm, file_exist, debug_chunks_per_file, reset_db, delete_by_hash, db_status
@@ -9,6 +10,16 @@ import io
 from pypdf import PdfReader
 
 app = FastAPI()
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Frontend URLs
+    allow_credentials=True,
+    allow_methods=["*"],  # Allow all HTTP methods
+    allow_headers=["*"],  # Allow all headers
+)
+
 DIRECTORY = "./data"
 os.makedirs(DIRECTORY, exist_ok=True)
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB

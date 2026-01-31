@@ -1,10 +1,11 @@
-// Dummy API functions for RAG system
-// These simulate API calls - replace with real endpoints later
+// RAG API - Connects to FastAPI backend at http://localhost:3000
+
+const API_BASE_URL = 'http://localhost:3000';
 
 export interface UploadedFile {
-  id: string;
-  name: string;
-  size: number;
+  id: string;       // file_hash from backend
+  name: string;     // source filename
+  size: number;     // chunk count (displayed as chunks)
   uploadedAt: Date;
   status: 'processing' | 'ready' | 'error';
 }
@@ -13,6 +14,7 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  sources?: string[];  // Source files referenced in answer
   timestamp: Date;
 }
 
@@ -22,81 +24,191 @@ export interface SystemStatus {
   lastUpdated: Date;
 }
 
-// Simulate network delay
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+// Backend response types
+interface StatusResponse {
+  collection_name: string;
+  total_files: number;
+  total_chunks: number;
+  files: Array<{
+    name: string;
+    hash: string;
+    chunks: number;
+  }>;
+}
 
-// Dummy file storage
-let uploadedFiles: UploadedFile[] = [];
+interface IngestResponse {
+  message: string;
+  status: number;
+  document_uploaded: number;
+  chunks_created: number;
+  skipped_files: number;
+}
+
+interface QueryResponse {
+  query: string;
+  answer: string;
+  sources: string[];
+}
+
+interface DeleteResponse {
+  message: string;
+  chunks_deleted: number;
+  status: number;
+}
+
+interface ResetResponse {
+  message: string;
+  status: string;
+}
+
+// In-memory chat history (persists during session)
 let chatHistory: ChatMessage[] = [];
 
 export const ragApi = {
-  // Ingest a new document
+  // Check if backend is online
+  async healthCheck(): Promise<boolean> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/`);
+      const data = await response.json();
+      return data.status === 'ok';
+    } catch {
+      return false;
+    }
+  },
+
+  // Ingest documents - POST /ingest
   async ingest(file: File): Promise<UploadedFile> {
-    await delay(1500); // Simulate upload + processing
+    const formData = new FormData();
+    formData.append('files', file);
+
+    const response = await fetch(`${API_BASE_URL}/ingest`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || 'Upload failed');
+    }
+
+    const data: IngestResponse = await response.json();
     
-    const newFile: UploadedFile = {
-      id: crypto.randomUUID(),
+    // After upload, fetch status to get the file hash
+    const status = await this.getStatusRaw();
+    const uploadedFileInfo = status.files.find(f => f.name === file.name);
+    
+    return {
+      id: uploadedFileInfo?.hash || crypto.randomUUID(),
       name: file.name,
-      size: file.size,
+      size: uploadedFileInfo?.chunks || data.chunks_created,
       uploadedAt: new Date(),
       status: 'ready',
     };
-    
-    uploadedFiles.push(newFile);
-    return newFile;
   },
 
-  // Query the RAG system
-  async query(question: string): Promise<string> {
-    await delay(1200); // Simulate AI response time
-    
-    // Dummy responses based on question content
-    const responses = [
-      `Based on the documents you've uploaded, I found relevant information about "${question.slice(0, 30)}...". The documents contain several sections that address this topic, including detailed explanations and examples.`,
-      `I've analyzed your documents and found the following insights regarding your question: The key points are summarized from multiple sources in your uploaded files.`,
-      `According to the uploaded documents, here's what I found: This topic is covered extensively in your files, with various perspectives and data points to consider.`,
-      `After searching through your document collection, I can provide the following answer: The information suggests multiple approaches to this topic based on the content available.`,
-    ];
-    
-    return responses[Math.floor(Math.random() * responses.length)];
-  },
+  // Query the RAG system - POST /query
+  async query(question: string): Promise<{ answer: string; sources: string[] }> {
+    const response = await fetch(`${API_BASE_URL}/query`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ query: question }),
+    });
 
-  // Reset the entire database
-  async reset(): Promise<void> {
-    await delay(800);
-    uploadedFiles = [];
-    chatHistory = [];
-  },
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || 'Query failed');
+    }
 
-  // Delete a specific document
-  async deleteDocument(fileId: string): Promise<void> {
-    await delay(500);
-    uploadedFiles = uploadedFiles.filter(f => f.id !== fileId);
-  },
-
-  // Get system status
-  async getStatus(): Promise<SystemStatus> {
-    await delay(300);
+    const data: QueryResponse = await response.json();
     return {
-      isOnline: true,
-      documentsCount: uploadedFiles.length,
-      lastUpdated: new Date(),
+      answer: data.answer,
+      sources: data.sources,
     };
   },
 
-  // Get all uploaded files
-  async getFiles(): Promise<UploadedFile[]> {
-    await delay(200);
-    return [...uploadedFiles];
+  // Reset the entire database - DELETE /reset
+  async reset(): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/reset`, {
+      method: 'DELETE',
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || 'Reset failed');
+    }
+
+    // Clear local chat history
+    chatHistory = [];
   },
 
-  // Get chat history
+  // Delete a specific document - DELETE /file/{hash}
+  async deleteDocument(fileHash: string): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/file/${fileHash}`, {
+      method: 'DELETE',
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || 'Delete failed');
+    }
+  },
+
+  // Get raw status from backend - GET /status
+  async getStatusRaw(): Promise<StatusResponse> {
+    const response = await fetch(`${API_BASE_URL}/status`);
+    
+    if (!response.ok) {
+      throw new Error('Failed to fetch status');
+    }
+
+    return response.json();
+  },
+
+  // Get system status - GET /status
+  async getStatus(): Promise<SystemStatus> {
+    try {
+      const isOnline = await this.healthCheck();
+      const data = await this.getStatusRaw();
+      
+      return {
+        isOnline,
+        documentsCount: data.total_files,
+        lastUpdated: new Date(),
+      };
+    } catch {
+      return {
+        isOnline: false,
+        documentsCount: 0,
+        lastUpdated: new Date(),
+      };
+    }
+  },
+
+  // Get all uploaded files - GET /status (extracts file list)
+  async getFiles(): Promise<UploadedFile[]> {
+    try {
+      const data = await this.getStatusRaw();
+      
+      return data.files.map(file => ({
+        id: file.hash,
+        name: file.name,
+        size: file.chunks,
+        uploadedAt: new Date(),
+        status: 'ready' as const,
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  // Get chat history (local)
   async getChatHistory(): Promise<ChatMessage[]> {
-    await delay(100);
     return [...chatHistory];
   },
 
-  // Add message to chat
+  // Add message to chat (local)
   addMessage(message: Omit<ChatMessage, 'id' | 'timestamp'>): ChatMessage {
     const newMessage: ChatMessage = {
       ...message,

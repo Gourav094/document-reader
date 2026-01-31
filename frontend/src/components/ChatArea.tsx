@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Sparkles } from 'lucide-react';
+import { Send, Bot, User, Sparkles, Sidebar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -27,7 +27,7 @@ export function ChatArea({ messages, onNewMessage, hasDocuments }: ChatAreaProps
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    
+
     const trimmedInput = input.trim();
     if (!trimmedInput || isLoading) return;
 
@@ -41,11 +41,12 @@ export function ChatArea({ messages, onNewMessage, hasDocuments }: ChatAreaProps
     setIsLoading(true);
 
     try {
-      // Get AI response
+      // Get AI response with sources
       const response = await ragApi.query(trimmedInput);
       const assistantMessage = ragApi.addMessage({
         role: 'assistant',
-        content: response,
+        content: response.answer,
+        sources: response.sources,
       });
       onNewMessage(assistantMessage);
     } catch (error) {
@@ -77,11 +78,7 @@ export function ChatArea({ messages, onNewMessage, hasDocuments }: ChatAreaProps
 
   return (
     <div className="h-full flex flex-col bg-background">
-      {/* Header */}
-      <div className="flex items-center gap-3 p-4 border-b border-border">
-        <div className="p-2 rounded-xl bg-gradient-to-br from-primary/20 to-primary/10">
-          <Sparkles className="w-5 h-5 text-primary" />
-        </div>
+      <div className="flex items-center gap-3 p-4 pl-14 border-b border-border">
         <div className="flex-1">
           <h1 className="font-semibold text-foreground">Document Assistant</h1>
           <p className="text-xs text-muted-foreground">
@@ -146,6 +143,22 @@ export function ChatArea({ messages, onNewMessage, hasDocuments }: ChatAreaProps
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">
                     {message.content}
                   </p>
+                  {/* Source citations for assistant messages */}
+                  {message.role === 'assistant' && message.sources && message.sources.length > 0 && (
+                    <div className="mt-3 pt-2 border-t border-primary/10">
+                      <p className="text-[10px] text-muted-foreground mb-1.5 font-medium">Sources:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {message.sources.map((source, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] bg-primary/10 text-primary/80 font-medium"
+                          >
+                            📄 {source}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <p className="text-[10px] text-muted-foreground mt-2">
                     {formatTime(message.timestamp)}
                   </p>
@@ -157,7 +170,7 @@ export function ChatArea({ messages, onNewMessage, hasDocuments }: ChatAreaProps
                 )}
               </div>
             ))}
-            
+
             {/* Typing indicator */}
             {isLoading && (
               <div className="flex gap-3 animate-fade-in">

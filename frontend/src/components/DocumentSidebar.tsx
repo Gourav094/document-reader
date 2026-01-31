@@ -1,9 +1,9 @@
 import { useState, useCallback } from 'react';
-import { Upload, File, Trash2, RefreshCw, Database, AlertCircle } from 'lucide-react';
+import { Upload, File, Trash2, RefreshCw, Database, AlertCircle, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { 
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ragApi, type UploadedFile, type SystemStatus } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 interface DocumentSidebarProps {
   files: UploadedFile[];
@@ -53,7 +54,7 @@ export function DocumentSidebar({
   const handleDrop = useCallback(async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    
+
     const droppedFiles = Array.from(e.dataTransfer.files);
     for (const file of droppedFiles) {
       await handleUpload(file);
@@ -70,13 +71,27 @@ export function DocumentSidebar({
     e.target.value = '';
   }, []);
 
+  const { toast } = useToast();
+
   const handleUpload = async (file: File) => {
     setIsUploading(true);
     try {
       const uploadedFile = await ragApi.ingest(file);
       onFileUploaded(uploadedFile);
+      toast({
+        title: "File uploaded",
+        description: `${file.name} has been indexed successfully.`,
+      });
     } catch (error) {
       console.error('Upload failed:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Upload failed';
+      toast({
+        title: "Upload failed",
+        description: errorMessage.includes('already exists')
+          ? `${file.name} is already indexed.`
+          : errorMessage,
+        variant: "destructive",
+      });
     } finally {
       setIsUploading(false);
     }
@@ -87,8 +102,17 @@ export function DocumentSidebar({
     try {
       await ragApi.deleteDocument(fileId);
       onFileDeleted(fileId);
+      toast({
+        title: "File deleted",
+        description: "Document removed from index.",
+      });
     } catch (error) {
       console.error('Delete failed:', error);
+      toast({
+        title: "Delete failed",
+        description: "Could not delete the document.",
+        variant: "destructive",
+      });
     } finally {
       setDeletingId(null);
     }
@@ -99,24 +123,31 @@ export function DocumentSidebar({
     try {
       await ragApi.reset();
       onReset();
+      toast({
+        title: "Database reset",
+        description: "All documents have been removed.",
+      });
     } catch (error) {
       console.error('Reset failed:', error);
+      toast({
+        title: "Reset failed",
+        description: "Could not reset the database.",
+        variant: "destructive",
+      });
     } finally {
       setIsResetting(false);
     }
   };
 
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const formatChunks = (chunks: number) => {
+    return `${chunks} chunk${chunks !== 1 ? 's' : ''}`;
   };
 
   return (
     <div className="h-full flex flex-col bg-sidebar border-r border-sidebar-border">
       {/* Header */}
       <div className="p-4 border-b border-sidebar-border">
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex items-center gap-2 mb-3 ">
           <div className="p-2 rounded-lg bg-primary/10">
             <Database className="w-5 h-5 text-primary" />
           </div>
@@ -127,10 +158,10 @@ export function DocumentSidebar({
             </p>
           </div>
         </div>
-        
+
         {/* Status indicator */}
         <div className="flex items-center gap-2 text-xs">
-          <span 
+          <span
             className={cn(
               "w-2 h-2 rounded-full",
               status?.isOnline ? "bg-status-online" : "bg-status-offline"
@@ -176,8 +207,8 @@ export function DocumentSidebar({
       </div>
 
       {/* File List */}
-      <ScrollArea className="flex-1 px-4">
-        <div className="space-y-2 pb-4">
+      <ScrollArea className="flex-1 px-4 overflow-x-hidden">
+        <div className="space-y-2 pb-4 overflow-x-hidden">
           {files.length === 0 ? (
             <div className="text-center py-8">
               <File className="w-10 h-10 mx-auto text-muted-foreground/40 mb-2" />
@@ -188,7 +219,7 @@ export function DocumentSidebar({
             files.map((file) => (
               <div
                 key={file.id}
-                className="file-item group flex items-center gap-3 p-3 rounded-lg animate-slide-in-right"
+                className="file-item group flex items-center gap-2 p-3 rounded-lg animate-slide-in-right w-full"
               >
                 <div className="flex-shrink-0 p-2 rounded-md bg-primary/10">
                   <File className="w-4 h-4 text-primary" />
@@ -205,13 +236,13 @@ export function DocumentSidebar({
                     </TooltipContent>
                   </Tooltip>
                   <p className="text-xs text-muted-foreground">
-                    {formatFileSize(file.size)}
+                    {formatChunks(file.size)}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                  className="flex-shrink-0 h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                   onClick={() => handleDelete(file.id)}
                   disabled={deletingId === file.id}
                 >
