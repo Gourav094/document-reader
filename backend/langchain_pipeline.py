@@ -9,7 +9,7 @@ db = Chroma(persist_directory="./vector_db", embedding_function=embedding_model)
 
 def chunk_documents(documents):
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size=500,
+        chunk_size=700,
         chunk_overlap=100
     )
     chunks = splitter.split_documents(documents)
@@ -36,13 +36,15 @@ def build_prompt(context_doc, query):
     prompt = f"""
     you are a helpful assistant
     Rule:
-    - Answer only from the context
+    - Answer ONLY using the provided context
     - If context is not sufficient, say "I don't know"
-    - Don't give long output, stay to the point
+    - Do NOT infer personal details unless explicitly named
     - Keep the answer concise and precise
 
-    Context: {context}
-    Question: {query}
+    Context: 
+    {context}
+    Question: 
+    {query}
     """
     return prompt
 
@@ -62,7 +64,58 @@ def file_exist(file_hash:str) -> bool:
     )
     return len(res["documents"]) > 0
 
+def reset_db():
+    data = db.get()
+    ids = data["ids"]
+    if ids:
+        db.delete(ids=ids)
+    else:
+        print("Database is already empty.")
 
+
+def delete_by_hash(file_hash: str):
+    data = db.get(include=["metadatas"])
+    ids_to_delete = []
+
+    for i, meta in enumerate(data["metadatas"]):
+        if meta["file_hash"] == file_hash:
+            ids_to_delete.append(data["ids"][i])
+
+    if ids_to_delete:
+        db.delete(ids=ids_to_delete)
+        
+    return len(ids_to_delete)
+        
+
+
+
+def db_status():
+    data = db.get(include=["metadatas", "documents", "embeddings"])
+
+    total_chunks = len(data["ids"])
+    
+    files = {}
+    for meta in data["metadatas"]:
+        if not meta:
+            continue
+        file_hash = meta["file_hash"]
+        file_name = meta["source"]
+
+        if file_hash not in files:
+            files[file_hash] = {
+                "name": file_name,
+                "hash": file_hash,
+                "chunks": 0
+            }
+        files[file_hash]["chunks"] += 1
+
+
+    return {
+        "collection_name": db._collection.name,
+        "total_files": len(files),
+        "total_chunks": total_chunks,
+        "files": list(files.values()),
+    }   
 
 # documents = load_documents("/Users/I528930/Downloads/docs")
 # print(f"Number of documents: {len(documents)}")

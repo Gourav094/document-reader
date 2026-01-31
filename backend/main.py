@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, File, UploadFile
 from pydantic import BaseModel
 import uvicorn
-from langchain_pipeline import chunk_documents, store_chunks, retriever, build_prompt, llm, file_exist, debug_chunks_per_file
+from langchain_pipeline import chunk_documents, store_chunks, retriever, build_prompt, llm, file_exist, debug_chunks_per_file, reset_db, delete_by_hash, db_status
 from langchain_core.documents import Document
 import hashlib
 import os
@@ -113,6 +113,42 @@ async def ingest(files: list[UploadFile] = File(...)):
         }
     except Exception as e:
         print(f"Error in storing document! ", e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/file/{file_hash}")
+def delete_document_by_hash(file_hash: str):
+    try:
+        count = delete_by_hash(file_hash)
+        return {
+            'message': f'Document with id {file_hash} deleted successfully!',
+            'chunks_deleted': count,
+            'status': 200
+        }
+    except Exception as e:
+        print(f"Error in deleting document! ", e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/reset")
+def reset_database():
+    try:
+        reset_db()
+        return {
+            "message": "Database reset successfully!",
+            "status": "200"
+        }
+    except Exception as e:
+        print(f"Error in resetting database! ", e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/status")
+def status():
+    try:
+        status = db_status()
+        return status
+    except Exception as e:
+        print(f"Error in fetch database status: ", e)
         raise HTTPException(status_code=500, detail=str(e))
 
 
