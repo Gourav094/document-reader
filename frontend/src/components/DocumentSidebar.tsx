@@ -208,7 +208,7 @@ export function DocumentSidebar({
 
       {/* File List */}
       <ScrollArea className="flex-1 px-4 overflow-x-hidden">
-        <div className="space-y-2 pb-4 overflow-x-hidden">
+        <div className="space-y-2 pb-4 max-w-full">
           {files.length === 0 ? (
             <div className="text-center py-8">
               <File className="w-10 h-10 mx-auto text-muted-foreground/40 mb-2" />
@@ -219,12 +219,12 @@ export function DocumentSidebar({
             files.map((file) => (
               <div
                 key={file.id}
-                className="file-item group flex items-center gap-2 p-3 rounded-lg animate-slide-in-right w-full"
+                className="file-item group grid grid-cols-[auto_1fr_auto] items-center gap-2 p-3 rounded-lg animate-slide-in-right w-full"
               >
-                <div className="flex-shrink-0 p-2 rounded-md bg-primary/10">
+                <div className="p-2 rounded-md bg-primary/10">
                   <File className="w-4 h-4 text-primary" />
                 </div>
-                <div className="flex-1 min-w-0 overflow-hidden">
+                <div className="min-w-0 overflow-hidden">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <p className="text-sm font-medium text-sidebar-foreground truncate cursor-default">
@@ -242,7 +242,7 @@ export function DocumentSidebar({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="flex-shrink-0 h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                  className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                   onClick={() => handleDelete(file.id)}
                   disabled={deletingId === file.id}
                 >

@@ -20,8 +20,12 @@ export function ChatArea({ messages, onNewMessage, hasDocuments }: ChatAreaProps
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    // ScrollArea uses Radix UI - need to access the viewport element
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      const viewport = scrollRef.current.querySelector('[data-radix-scroll-area-viewport]');
+      if (viewport) {
+        viewport.scrollTop = viewport.scrollHeight;
+      }
     }
   }, [messages]);
 

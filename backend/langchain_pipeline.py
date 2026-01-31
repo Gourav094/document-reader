@@ -36,10 +36,10 @@ def build_prompt(context_doc, query):
     prompt = f"""
     you are a helpful assistant
     Rule:
-    - Answer ONLY using the provided context
-    - If context is not sufficient, say "I don't know"
-    - Do NOT infer personal details unless explicitly named
-    - Keep the answer concise and precise
+    - use ONLY using the provided context
+    - If context is not sufficient, just say "I don't know" nothing else
+    - Do NOT use any outside knowledge.
+    - Don't give extra explanation, Keep the answer concise and precise
 
     Context: 
     {context}
