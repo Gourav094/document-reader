@@ -1,0 +1,183 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@layer base {
+  :root {
+    --background: 220 20% 97%;
+    --foreground: 220 20% 10%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 20% 10%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 20% 10%;
+
+    --primary: 174 60% 40%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 14% 92%;
+    --secondary-foreground: 220 20% 20%;
+
+    --muted: 220 14% 94%;
+    --muted-foreground: 220 10% 45%;
+
+    --accent: 174 50% 94%;
+    --accent-foreground: 174 60% 30%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 14% 90%;
+    --input: 220 14% 90%;
+    --ring: 174 60% 40%;
+
+    --radius: 0.75rem;
+
+    --sidebar-background: 220 20% 98%;
+    --sidebar-foreground: 220 20% 25%;
+    --sidebar-primary: 174 60% 40%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 174 50% 95%;
+    --sidebar-accent-foreground: 174 60% 30%;
+    --sidebar-border: 220 14% 92%;
+    --sidebar-ring: 174 60% 40%;
+
+    /* Custom tokens */
+    --chat-user: 220 14% 96%;
+    --chat-assistant: 174 40% 96%;
+    --upload-zone: 174 30% 97%;
+    --upload-zone-hover: 174 40% 94%;
+    --status-online: 142 70% 45%;
+    --status-offline: 0 0% 60%;
+    --file-item: 220 14% 98%;
+    --file-item-hover: 220 14% 95%;
+    --gradient-primary: linear-gradient(135deg, hsl(174 60% 40%), hsl(190 60% 45%));
+    --shadow-soft: 0 2px 8px -2px hsl(220 20% 10% / 0.08);
+    --shadow-medium: 0 4px 16px -4px hsl(220 20% 10% / 0.12);
+  }
+
+  .dark {
+    --background: 220 25% 8%;
+    --foreground: 220 10% 95%;
+
+    --card: 220 25% 11%;
+    --card-foreground: 220 10% 95%;
+
+    --popover: 220 25% 11%;
+    --popover-foreground: 220 10% 95%;
+
+    --primary: 174 60% 50%;
+    --primary-foreground: 220 25% 8%;
+
+    --secondary: 220 20% 16%;
+    --secondary-foreground: 220 10% 90%;
+
+    --muted: 220 20% 14%;
+    --muted-foreground: 220 10% 55%;
+
+    --accent: 174 40% 15%;
+    --accent-foreground: 174 60% 70%;
+
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 20% 16%;
+    --input: 220 20% 16%;
+    --ring: 174 60% 50%;
+
+    --sidebar-background: 220 25% 10%;
+    --sidebar-foreground: 220 10% 85%;
+    --sidebar-primary: 174 60% 50%;
+    --sidebar-primary-foreground: 220 25% 8%;
+    --sidebar-accent: 174 40% 15%;
+    --sidebar-accent-foreground: 174 60% 70%;
+    --sidebar-border: 220 20% 16%;
+    --sidebar-ring: 174 60% 50%;
+
+    --chat-user: 220 20% 14%;
+    --chat-assistant: 174 30% 12%;
+    --upload-zone: 220 20% 12%;
+    --upload-zone-hover: 174 30% 14%;
+    --status-online: 142 70% 50%;
+    --status-offline: 0 0% 50%;
+    --file-item: 220 20% 13%;
+    --file-item-hover: 220 20% 16%;
+    --gradient-primary: linear-gradient(135deg, hsl(174 60% 50%), hsl(190 60% 55%));
+    --shadow-soft: 0 2px 8px -2px hsl(0 0% 0% / 0.3);
+    --shadow-medium: 0 4px 16px -4px hsl(0 0% 0% / 0.4);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 3px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
+  }
+}
+
+@layer components {
+  .chat-bubble-user {
+    @apply bg-[hsl(var(--chat-user))] rounded-2xl rounded-br-md;
+  }
+
+  .chat-bubble-assistant {
+    @apply bg-[hsl(var(--chat-assistant))] rounded-2xl rounded-bl-md;
+  }
+
+  .upload-zone {
+    @apply bg-[hsl(var(--upload-zone))] border-2 border-dashed border-primary/30 
+           hover:bg-[hsl(var(--upload-zone-hover))] hover:border-primary/50 
+           transition-all duration-200 cursor-pointer;
+  }
+
+  .file-item {
+    @apply bg-[hsl(var(--file-item))] hover:bg-[hsl(var(--file-item-hover))] 
+           transition-colors duration-150;
+  }
+
+  .gradient-text {
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .shadow-soft {
+    box-shadow: var(--shadow-soft);
+  }
+
+  .shadow-medium {
+    box-shadow: var(--shadow-medium);
+  }
+}
