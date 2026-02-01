@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import uvicorn
-from langchain_pipeline import chunk_documents, store_chunks, retriever, build_prompt, llm, file_exist, debug_chunks_per_file, reset_db, delete_by_hash, db_status
+from langchain_pipeline import chunk_documents, store_chunks, retriever, build_prompt, llm, file_exist, reset_db, delete_by_hash, db_status
 from langchain_core.documents import Document
 import hashlib
 import os
@@ -39,7 +39,6 @@ class QueryResponse(BaseModel):
 @app.post("/query")
 def query_document(request: QueryRequest):
     try:
-        debug_chunks_per_file()
         # Just give query and get response
         context_docs = retriever(request.query)
         prompt = build_prompt(context_docs, request.query)

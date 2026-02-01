@@ -1,10 +1,23 @@
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import OllamaEmbeddings
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
-import ollama
+import os 
+from dotenv import load_dotenv
+load_dotenv()
 
-embedding_model = OllamaEmbeddings(model="nomic-embed-text")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini").lower()
+print(LLM_MODEL)
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-2.5-flash")
+
+embedding_model = HuggingFaceEmbeddings(
+    model_name="sentence-transformers/all-MiniLM-L6-v2",
+    model_kwargs={'device':'cpu'},
+    encode_kwargs={'normalize_embeddings':True}
+)
+    
+
 db = Chroma(persist_directory="./vector_db", embedding_function=embedding_model)
 
 def chunk_documents(documents):
@@ -17,12 +30,7 @@ def chunk_documents(documents):
 
 def store_chunks(chunks):
     db.add_documents(chunks)
-    
-def debug_chunks_per_file():
-    res = db.get(include=["metadatas"])
-    from collections import Counter
-    sources = [m["source"] for m in res["metadatas"]]
-    print(Counter(sources))
+    db.persist()
 
 def retriever(query):
     result = db.similarity_search(query, k=5)
@@ -48,7 +56,15 @@ def build_prompt(context_doc, query):
     """
     return prompt
 
+
 def llm(prompt):
+    if LLM_MODEL == "ollama":
+        return _ollama(prompt)
+    else:
+        return _gemini(prompt)
+
+def _ollama(prompt):
+    import ollama
     res = ollama.chat(
         model="phi3:mini",
         messages=[{"role":"user","content":prompt}]
@@ -56,6 +72,25 @@ def llm(prompt):
     print(f"Reponse from LLM: ",res)
     return res["message"]["content"]
 
+def _gemini(prompt):
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    
+    if not GEMINI_API_KEY:
+        print("Please provide the gemini api key")
+        raise ValueError("GEMINI_API_KEY is not provided")
+    
+    llm = ChatGoogleGenerativeAI(
+        model=GEMINI_MODEL_NAME,
+        google_api_key=GEMINI_API_KEY,
+        temperature=0.1,
+        max_output_tokens=1024,
+    )
+
+    response = llm.invoke(prompt)
+    if not response or not response.content:
+        return "I don't know"
+
+    return response.content
 
 def file_exist(file_hash:str) -> bool:
     res = db.get(
@@ -72,7 +107,6 @@ def reset_db():
     else:
         print("Database is already empty.")
 
-
 def delete_by_hash(file_hash: str):
     data = db.get(include=["metadatas"])
     ids_to_delete = []
@@ -86,9 +120,6 @@ def delete_by_hash(file_hash: str):
         
     return len(ids_to_delete)
         
-
-
-
 def db_status():
     data = db.get(include=["metadatas", "documents", "embeddings"])
 
